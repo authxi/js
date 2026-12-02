@@ -21,13 +21,16 @@ export interface IdTokenClaims {
     picture?: string;
     /** Google Workspace domain of the account, when it has one. */
     hd?: string;
-    /** How the user signed in: ["google"], or ["google", "mfa", "otp" | "hwk" | "email" | "backup"] after a 2FA check. */
+    /**
+     * How the user signed in: ["google"] or, with an emailed link or code, ["email", "otp"]; then "mfa" and
+     * "otp" | "hwk" | "email" | "backup" after a 2FA check.
+     */
     amr?: string[];
     /** "mfa" when the session passed a two-step verification check. */
     acr?: string;
     /** When that check happened (seconds since epoch). Compare with `verifiedWithin()` before sensitive actions. */
     mfa_time?: number;
-    /** Upstream identity provider, e.g. "google". */
+    /** How the session started: "google" or "email". */
     idp?: string;
     app_metadata?: Record<string, unknown>;
     [claim: string]: unknown;

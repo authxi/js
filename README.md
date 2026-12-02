@@ -1,3 +1,12 @@
+<p>
+  <a href="https://authxi.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://authxi.com/brand/Logo-Horizontal/authxi-logo-horizontal-colour-on-dark.svg" />
+      <img src="https://authxi.com/brand/Logo-Horizontal/authxi-logo-horizontal-colour-on-light.svg" alt="authxi" width="160" />
+    </picture>
+  </a>
+</p>
+
 # authxi JavaScript SDKs
 
 [authxi](https://authxi.com) is an OpenID Connect provider that signs users in with Google, with optional two-step
@@ -10,7 +19,7 @@ gives you the user. Your app keeps its own session from there.
 | [`@authxi/js`](packages/js)          | Browser client (`createAuthxi`) and helpers that also run in Node 20+: `verifyIdToken`, `discover`, `safeReturnTo`, PKCE, base64url. A `<script>` build exposes `window.Authxi`. |
 | [`@authxi/react`](packages/react)    | `<AuthxiProvider>`, `useAuth()`, `<RequireAuth>`, `<SignInButton>`, `<UserButton>`, `<SignedIn>`, `<SignedOut>`.                                                                 |
 | [`@authxi/node`](packages/node)      | Server-side flow: login redirect with a signed transaction cookie, callback, logout URL, Express middleware.                                                                     |
-| [`authxi/laravel`](https://github.com/authxi/laravel) | Laravel package (Composer): an `authxi` Socialite driver, login and callback routes, step-up and the `authxi.verified` middleware. Lives in [github.com/authxi/laravel](https://github.com/authxi/laravel). |
+| [`authxi/laravel`](https://github.com/authxi/laravel) | Laravel package (Composer): login and callback routes, `Authxi::provider()` for your own controllers, step-up and the `authxi.verified` middleware. Lives in [github.com/authxi/laravel](https://github.com/authxi/laravel). |
 
 The SDKs use standard OIDC (authorization code with PKCE S256, `state`, `nonce`), so any OIDC library works too. You need
 the issuer URL, a client id and, for server apps, a client secret: create an application in the authxi dashboard. The
@@ -152,8 +161,8 @@ const claims = await authxi.verifyIdToken(idTokenFromSpa); // checks this issuer
 
 ## Laravel
 
-`authxi/laravel` is a Composer package for Laravel 12 and 13 on PHP 8.2+: a Socialite driver plus optional routes that
-sign the user in to your guard. Install it with `composer require authxi/laravel`. Docs and source are in
+`authxi/laravel` is a Composer package for Laravel 11 to 13 on PHP 8.2+: optional routes that sign the user in to your
+guard, and `Authxi::provider()` for your own controllers. Install it with `composer require authxi/laravel`. Docs and source are in
 [github.com/authxi/laravel](https://github.com/authxi/laravel).
 
 ## returnTo

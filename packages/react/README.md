@@ -1,3 +1,12 @@
+<p>
+  <a href="https://authxi.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://authxi.com/brand/Logo-Horizontal/authxi-logo-horizontal-colour-on-dark.svg" />
+      <img src="https://authxi.com/brand/Logo-Horizontal/authxi-logo-horizontal-colour-on-light.svg" alt="authxi" width="160" />
+    </picture>
+  </a>
+</p>
+
 # @authxi/react
 
 React bindings for [authxi](https://authxi.com), an OpenID Connect provider that signs users in with Google:
