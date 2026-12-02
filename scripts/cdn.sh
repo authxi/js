@@ -19,7 +19,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE="@authxi/js"
 ZONE="${CLOUDFLARE_ZONE:-authxi.com}"
-CDN_BUCKET="authxi-cdn"
+CDN_BUCKET="authxi"
 CDN_HOST="cdn.$ZONE"
 WRANGLER_VERSION="${WRANGLER_VERSION:-4.166.0}"
 JS_TYPE="text/javascript; charset=utf-8"
