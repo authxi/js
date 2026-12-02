@@ -1,0 +1,60 @@
+{
+  "name": "@authxi/node",
+  "version": "0.1.0",
+  "description": "authxi for Node servers: sign in with Google through authxi (OIDC code flow + PKCE), signed transaction cookie, ID token verification, Express middleware.",
+  "keywords": [
+    "authxi",
+    "oidc",
+    "openid-connect",
+    "oauth2",
+    "pkce",
+    "authentication",
+    "express",
+    "server"
+  ],
+  "homepage": "https://authxi.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/authxi/js.git",
+    "directory": "packages/node"
+  },
+  "bugs": {
+    "url": "https://github.com/authxi/js/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@authxi/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "cp ../../LICENSE LICENSE && test -f dist/index.js",
+    "postpack": "rm -f LICENSE"
+  },
+  "dependencies": {
+    "@authxi/js": "^0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6"
+  }
+}

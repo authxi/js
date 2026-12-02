@@ -1,0 +1,12 @@
+export { AuthxiClient, createAuthxi } from './client.js';
+export type { AuthxiOptions, AuthxiSession, LoginOptions, RedirectResult } from './client.js';
+export { AuthxiError } from './errors.js';
+export { decodeJwt, userFromClaims, verifyIdToken } from './jwt.js';
+export type { AuthxiUser, IdTokenClaims, VerifyOptions } from './jwt.js';
+export { clearCaches, discover, getJwks, normalizeIssuer } from './discovery.js';
+export type { FetchLike, Jwk, ProviderMetadata } from './discovery.js';
+export { createPkce, pkceChallenge } from './pkce.js';
+export { safeReturnTo } from './return-to.js';
+export { applyStepUp, verifiedWithin } from './step-up.js';
+export type { StepUpOptions } from './step-up.js';
+export { base64urlToBytes, base64urlToString, bytesToBase64url, randomString, stringToBase64url } from './encoding.js';

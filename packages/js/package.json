@@ -1,0 +1,59 @@
+{
+  "name": "@authxi/js",
+  "version": "0.1.0",
+  "description": "authxi browser SDK: sign in with Google through authxi (OIDC + PKCE), verify ID tokens.",
+  "keywords": [
+    "authxi",
+    "oidc",
+    "openid-connect",
+    "oauth2",
+    "pkce",
+    "authentication",
+    "google-sign-in",
+    "jwt"
+  ],
+  "homepage": "https://authxi.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/authxi/js.git",
+    "directory": "packages/js"
+  },
+  "bugs": {
+    "url": "https://github.com/authxi/js/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@authxi/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/cdn/authxi.js",
+  "jsdelivr": "./dist/cdn/authxi.js",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "cp ../../LICENSE LICENSE && test -f dist/index.js && test -f dist/cdn/authxi.js",
+    "postpack": "rm -f LICENSE"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+# Copied from the root while packing (prepack)
+packages/*/LICENSE
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example

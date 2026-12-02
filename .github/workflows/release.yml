@@ -1,0 +1,90 @@
+# Publishes @authxi/js, @authxi/react and @authxi/node to npm. Versions are set upstream with Changesets, and a sync
+# commit brings them here. On every push to main this publishes each package version that isn't on npm yet, with
+# provenance, tags it (@authxi/js@0.2.0) and, for a new @authxi/js, puts the <script> build on https://cdn.authxi.com.
+#
+# Until the NPM_TOKEN secret exists, every run stops at "Ready to release?" with a note and a green tick: nothing is
+# published and nothing fails. Without CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID the CDN step is skipped the
+# same way.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One release at a time; a newer push waits instead of cancelling a publish halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Ready to release?
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not released: add the repository secret NPM_TOKEN first."
+            echo "Not released: add the repository secret NPM_TOKEN first." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  release:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # the release tags
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          # Writes an .npmrc that reads the token from NODE_AUTH_TOKEN.
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - id: publish
+        name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -o pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Builds, checks the package contents, then `changeset publish`, which skips versions already on npm.
+          npm run release 2>&1 | tee "$RUNNER_TEMP/publish.log"
+          git push origin --tags
+          version="$(sed -n 's/.*New tag: *@authxi\/js@\([^[:space:]]*\).*/\1/p' "$RUNNER_TEMP/publish.log" | tail -1)"
+          echo "js-version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: authxi.js on the CDN
+        if: steps.publish.outputs.js-version != ''
+        env:
+          VERSION: ${{ steps.publish.outputs.js-version }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ZONE: ${{ vars.CLOUDFLARE_ZONE }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::@authxi/js@$VERSION isn't on the CDN: add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets, then run scripts/cdn.sh $VERSION."
+          else
+            scripts/cdn.sh "$VERSION"
+          fi

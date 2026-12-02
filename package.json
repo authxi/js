@@ -1,0 +1,21 @@
+{
+  "name": "authxi-js",
+  "private": true,
+  "description": "The authxi JavaScript SDKs: @authxi/js, @authxi/react and @authxi/node.",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @authxi/js -w @authxi/react -w @authxi/node",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "check:packages": "node scripts/check-packages.mjs",
+    "release": "npm run build && npm run check:packages && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
