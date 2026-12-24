@@ -9,9 +9,9 @@
 
 # @authxi/react
 
-React bindings for [authxi](https://authxi.com), an OpenID Connect provider that signs users in with Google:
-`<AuthxiProvider>`, `useAuth()`, `<RequireAuth>`, `<SignInButton>`, `<UserButton>`, `<SignedIn>` and `<SignedOut>`.
-Works with React 18 and 19.
+React bindings for [authxi](https://authxi.com), an OpenID Connect provider that signs users in with Google, Apple or
+email: `<AuthxiProvider>`, `useAuth()`, `<RequireAuth>`, `<SignInButton>`, `<UserButton>`, `<SignedIn>` and
+`<SignedOut>`. Works with React 18 and 19.
 
 ```sh
 npm install @authxi/react

@@ -9,9 +9,9 @@
 
 # @authxi/js
 
-Browser SDK for [authxi](https://authxi.com), an OpenID Connect provider that signs users in with Google. It runs the
-authorization code flow with PKCE, keeps the page the user started from, and verifies ID tokens with WebCrypto. The
-helpers (`verifyIdToken`, `discover`, `safeReturnTo`) also run in Node 20+.
+Browser SDK for [authxi](https://authxi.com), an OpenID Connect provider that signs users in with Google, Apple or
+email. It runs the authorization code flow with PKCE, keeps the page the user started from, and verifies ID tokens with
+WebCrypto. The helpers (`verifyIdToken`, `discover`, `safeReturnTo`) also run in Node 20+.
 
 ```sh
 npm install @authxi/js

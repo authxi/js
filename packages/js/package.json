@@ -1,6 +1,6 @@
 {
   "name": "@authxi/js",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "authxi browser SDK: sign in with Google through authxi (OIDC + PKCE), verify ID tokens.",
   "keywords": [
     "authxi",

@@ -1,6 +1,6 @@
 {
   "name": "@authxi/node",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "authxi for Node servers: sign in with Google through authxi (OIDC code flow + PKCE), signed transaction cookie, ID token verification, Express middleware.",
   "keywords": [
     "authxi",
@@ -52,7 +52,7 @@
     "postpack": "rm -f LICENSE"
   },
   "dependencies": {
-    "@authxi/js": "^0.1.0"
+    "@authxi/js": "^0.1.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6"

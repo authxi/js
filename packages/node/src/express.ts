@@ -1,5 +1,7 @@
 import { AuthxiError, safeReturnTo } from '@authxi/js';
 import type { CallbackError, CallbackResult, AuthxiServer } from './server.js';
+import { logoutResponse } from './logout.js';
+import type { BackchannelLogoutBody, BackchannelLogoutResponse, LogoutToken } from './logout.js';
 
 /** The parts of an Express, Connect or `node:http` request the middleware reads. */
 export interface RequestLike {
@@ -8,6 +10,8 @@ export interface RequestLike {
     /** Full path when mounted under a prefix (Express). */
     originalUrl?: string;
     headers: Record<string, string | string[] | undefined>;
+    /** Set by a body parser such as `express.urlencoded()`. Without one, the body is read from the request stream. */
+    body?: unknown;
 }
 
 /** The parts of an Express or `node:http` response the middleware uses. */
@@ -41,9 +45,20 @@ export interface ExpressAuthxiOptions<Req extends RequestLike = RequestLike, Res
     onSignOut?: (req: Req, res: Res) => void | Promise<void>;
     /** Returns the user's stored ID token, sent as `id_token_hint` on logout. */
     getIdToken?: (req: Req) => string | null | undefined;
+    /** Path that receives authxi's back-channel logout POST. Default "/auth/backchannel-logout". */
+    backchannelLogoutPath?: string;
+    /** Called after a back-channel logout marked its session ended, e.g. to delete your sessions with this `sid`. */
+    onBackchannelLogout?: (logout: LogoutToken) => void | Promise<void>;
 }
 
-/** Middleware that serves the login, callback and logout routes. Mount it at the root with `app.use()`. */
+export interface BackchannelLogoutOptions {
+    /** Called after the session is marked ended, e.g. to delete your sessions with this `sid`. */
+    onLogout?: (logout: LogoutToken) => void | Promise<void>;
+}
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** Middleware that serves the login, callback, logout and back-channel logout routes. Mount it at the root with `app.use()`. */
 export function expressAuthxi<Req extends RequestLike = RequestLike, Res extends ResponseLike = ResponseLike>(
     server: AuthxiServer,
     options: ExpressAuthxiOptions<Req, Res>,
@@ -52,11 +67,18 @@ export function expressAuthxi<Req extends RequestLike = RequestLike, Res extends
     const logoutPath = options.logoutPath ?? '/logout';
     const callbackPath = options.callbackPath ?? new URL(server.options.redirectUri).pathname;
     const defaultReturnTo = options.defaultReturnTo ?? '/';
+    const backchannel = backchannelLogout(server, { onLogout: options.onBackchannelLogout });
+    const backchannelPath = options.backchannelLogoutPath ?? '/auth/backchannel-logout';
 
     return async (req, res, next) => {
         const target = req.originalUrl ?? req.url ?? '/';
         const url = new URL(target, 'http://request.invalid');
         const method = (req.method ?? 'GET').toUpperCase();
+        if (method === 'POST' && url.pathname === backchannelPath) {
+            await backchannel(req, res, next);
+
+            return;
+        }
         if (method !== 'GET' || ![loginPath, callbackPath, logoutPath].includes(url.pathname)) {
             next?.();
 
@@ -99,6 +121,66 @@ export function expressAuthxi<Req extends RequestLike = RequestLike, Res extends
             }
         }
     };
+}
+
+/**
+ * Handler for authxi's back-channel logout POST, for Express, Connect or `node:http`. Reads the urlencoded body itself
+ * (a body parser is optional), marks the session ended and answers 200, or 400 for an invalid token.
+ */
+export function backchannelLogout<Req extends RequestLike = RequestLike, Res extends ResponseLike = ResponseLike>(
+    server: AuthxiServer,
+    options: BackchannelLogoutOptions = {},
+): (req: Req, res: Res, next?: NextLike) => Promise<void> {
+    return async (req, res, next) => {
+        const send = (result: BackchannelLogoutResponse) => {
+            res.statusCode = result.status;
+            for (const [name, value] of Object.entries(result.headers)) {
+                res.setHeader(name, value);
+            }
+            res.end(result.body);
+        };
+        try {
+            send(await server.handleBackchannelLogout(await readBody(req), options));
+        } catch (e) {
+            if (e instanceof AuthxiError && e.code === 'invalid_request') {
+                send(logoutResponse(e, null));
+            } else if (next) {
+                next(e);
+            } else {
+                res.statusCode = 500;
+                res.end('Internal Server Error');
+            }
+        }
+    };
+}
+
+async function readBody(req: RequestLike): Promise<BackchannelLogoutBody> {
+    const parsed = req.body;
+    if (typeof parsed === 'string' || parsed instanceof URLSearchParams) {
+        return parsed;
+    }
+    if (parsed instanceof Uint8Array) {
+        return Buffer.from(parsed).toString('utf8');
+    }
+    if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        return parsed as Record<string, unknown>;
+    }
+    const stream = req as Partial<AsyncIterable<Uint8Array | string>>;
+    if (typeof stream[Symbol.asyncIterator] !== 'function') {
+        return null;
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of stream as AsyncIterable<Uint8Array | string>) {
+        const buffer = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > MAX_BODY_BYTES) {
+            throw new AuthxiError('invalid_request', 'The request body is too large.');
+        }
+        chunks.push(buffer);
+    }
+
+    return Buffer.concat(chunks).toString('utf8');
 }
 
 function defaultOnError(_req: RequestLike, res: ResponseLike, error: AuthxiError): void {

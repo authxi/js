@@ -1,6 +1,6 @@
 {
   "name": "@authxi/react",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "authxi for React: <AuthxiProvider>, useAuth(), <RequireAuth>, <SignInButton>, <UserButton>.",
   "keywords": [
     "authxi",
@@ -50,7 +50,7 @@
     "postpack": "rm -f LICENSE"
   },
   "dependencies": {
-    "@authxi/js": "^0.1.0"
+    "@authxi/js": "^0.1.1"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

@@ -22,15 +22,15 @@ export interface IdTokenClaims {
     /** Google Workspace domain of the account, when it has one. */
     hd?: string;
     /**
-     * How the user signed in: ["google"] or, with an emailed link or code, ["email", "otp"]; then "mfa" and
-     * "otp" | "hwk" | "email" | "backup" after a 2FA check.
+     * How the user signed in: ["google"], ["apple"] or, with an emailed link or code, ["email", "otp"]; then "mfa"
+     * and "otp" | "hwk" | "email" | "backup" after a 2FA check.
      */
     amr?: string[];
     /** "mfa" when the session passed a two-step verification check. */
     acr?: string;
     /** When that check happened (seconds since epoch). Compare with `verifiedWithin()` before sensitive actions. */
     mfa_time?: number;
-    /** How the session started: "google" or "email". */
+    /** How the session started: "google", "email" or "apple". */
     idp?: string;
     app_metadata?: Record<string, unknown>;
     [claim: string]: unknown;
@@ -47,6 +47,7 @@ export interface AuthxiUser {
     picture: string | null;
     /** Google Workspace domain ("x9trader.com"), or null for a personal Gmail account. */
     hostedDomain: string | null;
+    /** How the session started: "google", "email" or "apple" (the `idp` claim). */
     provider: string;
     appMetadata: Record<string, unknown>;
 }

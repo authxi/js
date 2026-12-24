@@ -1,7 +1,19 @@
-import { applyStepUp, AuthxiError, createPkce, discover, normalizeIssuer, randomString, safeReturnTo, userFromClaims, verifyIdToken } from '@authxi/js';
+import {
+    applyStepUp,
+    AuthxiError,
+    createPkce,
+    discover,
+    normalizeIssuer,
+    randomString,
+    safeReturnTo,
+    userFromClaims,
+    verifyIdToken,
+} from '@authxi/js';
 import type { AuthxiUser, FetchLike, IdTokenClaims, StepUpOptions } from '@authxi/js';
 import { buildSetCookie, parseCookies, signValue, unsignValue } from './cookies.js';
 import type { SetCookie } from './cookies.js';
+import { checkLogoutToken, logoutResponse, memoryEndedSessionStore, readLogoutToken } from './logout.js';
+import type { BackchannelLogoutBody, BackchannelLogoutResponse, EndedSessionStore, LogoutToken } from './logout.js';
 
 export interface AuthxiServerOptions {
     /** Workspace issuer URL, e.g. "https://x9trader.authxi.com". */
@@ -24,13 +36,17 @@ export interface AuthxiServerOptions {
     fetch?: FetchLike;
     /** Mark the transaction cookie `Secure`. Default: true when redirectUri is https. */
     secureCookies?: boolean;
+    /** Where back-channel logouts are recorded. Default: in memory, per process. Use a shared store with more than one instance. */
+    endedSessionStore?: EndedSessionStore;
+    /** How long an ended session is remembered, in seconds. At least your app session's lifetime. Default 30 days. */
+    endedSessionTtlSec?: number;
 }
 
 /** `stepUp: true` asks for a fresh two-step verification check; check `verifiedWithin(claims, seconds)` on return. */
 export interface LoginRedirectOptions extends StepUpOptions {
     /** Path on your origin to return to after sign-in, e.g. "/billing/invoices?tab=due". Default "/". */
     returnTo?: string;
-    /** "login" forces a fresh Google sign-in, "select_account" shows the account chooser, "none" shows no UI. */
+    /** "login" or "select_account": skip an existing authxi session and show the sign-in again. "none": no UI, an error instead. */
     prompt?: 'none' | 'login' | 'select_account';
     /** Email to pre-fill on the Google sign-in. */
     loginHint?: string;
@@ -40,6 +56,8 @@ export interface CallbackResult {
     /** The verified user. `user.id` is stable per workspace. */
     user: AuthxiUser;
     claims: IdTokenClaims;
+    /** The authxi session id (`sid` claim). Keep it in your session and check `isSessionEnded(sid)` on each request. */
+    sid: string | null;
     idToken: string;
     /** Access token for /userinfo, or null when none was returned. */
     accessToken: string | null;
@@ -63,6 +81,18 @@ export interface AuthxiServer {
     logoutUrl(options?: { idToken?: string; state?: string }): Promise<string>;
     /** Verifies an ID token issued to this application, e.g. one a SPA sent to your API. */
     verifyIdToken(token: string, options?: { nonce?: string; maxAgeSec?: number }): Promise<IdTokenClaims>;
+    /** Verifies a back-channel logout token and records its `jti`, refusing a replay. Throws `invalid_token`. */
+    verifyLogoutToken(token: string): Promise<LogoutToken>;
+    /**
+     * Handles authxi's back-channel logout POST: verifies the `logout_token`, marks its session ended and calls `onLogout`.
+     * Returns the response to send (200, or 400 for an invalid token). Throws when the keys or the store can't be reached.
+     */
+    handleBackchannelLogout(
+        body: BackchannelLogoutBody,
+        options?: { onLogout?: (logout: LogoutToken) => void | Promise<void> },
+    ): Promise<BackchannelLogoutResponse>;
+    /** True when authxi ended this session (sign-out from another app, an admin revoke, ...). End your app session then. */
+    isSessionEnded(sid: string | null | undefined): Promise<boolean>;
 }
 
 interface Transaction {
@@ -75,6 +105,7 @@ interface Transaction {
 }
 
 const TX_TTL_SEC = 10 * 60;
+const ENDED_SESSION_TTL_SEC = 30 * 24 * 60 * 60;
 
 /** Creates the server-side client for one application. */
 export function createAuthxiServer(options: AuthxiServerOptions): AuthxiServer {
@@ -92,8 +123,20 @@ export function createAuthxiServer(options: AuthxiServerOptions): AuthxiServer {
     const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
     const clearCookie = () => buildSetCookie(cookieName, '', 0, secure);
 
-    const verify = (token: string, extra: { nonce?: string; maxAgeSec?: number } = {}) =>
-        verifyIdToken(token, { issuer, audience: options.clientId, fetch: fetchFn, ...extra });
+    const store = options.endedSessionStore ?? memoryEndedSessionStore();
+    const endedTtl = options.endedSessionTtlSec ?? ENDED_SESSION_TTL_SEC;
+
+    const verify = async (token: string, extra: { nonce?: string; maxAgeSec?: number } = {}) => {
+        const claims = await verifyIdToken(token, { issuer, audience: options.clientId, fetch: fetchFn, ...extra });
+        // A logout token has the same issuer, audience and keys: never accept one as an ID token.
+        if (claims.events !== undefined) {
+            throw new AuthxiError('invalid_token', 'This is a logout token, not an ID token.');
+        }
+
+        return claims;
+    };
+    const checkLogout = (token: string) => checkLogoutToken(token, { issuer, audience: options.clientId, fetch: fetchFn });
+    const replayed = () => new AuthxiError('invalid_token', 'This logout token was already used.');
 
     return {
         issuer,
@@ -210,6 +253,7 @@ export function createAuthxiServer(options: AuthxiServerOptions): AuthxiServer {
             return {
                 user: userFromClaims(claims),
                 claims,
+                sid: typeof claims.sid === 'string' && claims.sid ? claims.sid : null,
                 idToken: tokens.id_token,
                 accessToken: tokens.access_token ?? null,
                 returnTo: safeReturnTo(tx.returnTo) ?? '/',
@@ -236,6 +280,42 @@ export function createAuthxiServer(options: AuthxiServerOptions): AuthxiServer {
         },
 
         verifyIdToken: verify,
+
+        async verifyLogoutToken(token) {
+            const { logout, jtiTtlSec } = await checkLogout(token);
+            if (!(await store.rememberJti(logout.jti, jtiTtlSec))) {
+                throw replayed();
+            }
+
+            return logout;
+        },
+
+        async handleBackchannelLogout(body, handler = {}) {
+            let checked: Awaited<ReturnType<typeof checkLogout>>;
+            try {
+                checked = await checkLogout(readLogoutToken(body));
+            } catch (e) {
+                if (e instanceof AuthxiError && (e.code === 'invalid_token' || e.code === 'invalid_request')) {
+                    return logoutResponse(e, null);
+                }
+                throw e;
+            }
+            const { logout, jtiTtlSec } = checked;
+            // The jti is recorded last, so a failure before it leaves authxi's retry free to succeed.
+            if (logout.sid) {
+                await store.markEnded(logout.sid, endedTtl);
+            }
+            await handler.onLogout?.(logout);
+            if (!(await store.rememberJti(logout.jti, jtiTtlSec))) {
+                return logoutResponse(replayed(), null);
+            }
+
+            return logoutResponse(null, logout);
+        },
+
+        async isSessionEnded(sid) {
+            return sid ? Boolean(await store.isEnded(sid)) : false;
+        },
     };
 }
 

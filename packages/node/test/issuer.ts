@@ -13,12 +13,21 @@ const pair = await crypto.subtle.generateKey(
 );
 const publicJwk = (await crypto.subtle.exportKey('jwk', pair.publicKey)) as JsonWebKey;
 
-export async function signIdToken(claims: Record<string, unknown>): Promise<string> {
-    const head = stringToBase64url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'k1' }));
+/** Signs with the issuer's key (kid "k1"), or with `privateKey` to forge a signature. */
+export async function signJwt(
+    claims: Record<string, unknown>,
+    header: Record<string, unknown> = { alg: 'RS256', typ: 'JWT', kid: 'k1' },
+    privateKey: CryptoKey = pair.privateKey,
+): Promise<string> {
+    const head = stringToBase64url(JSON.stringify(header));
     const body = stringToBase64url(JSON.stringify(claims));
-    const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
+    const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(`${head}.${body}`));
 
     return `${head}.${body}.${bytesToBase64url(new Uint8Array(signature))}`;
+}
+
+export function signIdToken(claims: Record<string, unknown>): Promise<string> {
+    return signJwt(claims);
 }
 
 function json(body: unknown, status = 200): Response {

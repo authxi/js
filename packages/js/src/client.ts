@@ -33,7 +33,7 @@ export interface AuthxiOptions {
 export interface LoginOptions extends StepUpOptions {
     /** Path on your origin to return to after sign-in, e.g. "/billing/invoices?tab=due". Default: the current page. */
     returnTo?: string;
-    /** "login" forces a fresh Google sign-in, "select_account" shows the account chooser, "none" shows no UI. */
+    /** "login" or "select_account": skip an existing authxi session and show the sign-in again. "none": no UI, an error instead. */
     prompt?: 'none' | 'login' | 'select_account';
     /** Email to pre-fill on the Google sign-in. */
     loginHint?: string;
